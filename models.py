@@ -12,14 +12,30 @@ from database import Base
 
 
 class Type(Base):
-    pass
+    __tablename__ = "types"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(unique=True)
+
+    # One to many cardinality
+    ingredients: Mapped[list["Ingredient"]] = relationship(back_populates="type")
 
     def __repr__(self):
             pass
 
 
 class Ingredient(Base):
-    pass
+    __tablename__ = "ingredients"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(unique=True)
+    type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("types.id"))
+
+    # Many to one cardinality
+    type: Mapped[Optional["Type"]] = relationship(back_populates="ingredients")
+
+    # Many to many cardinality through the RecipeIngredient class
+    recipes: Mapped[list["Recipe"]] = relationship(secondary="recipe_ingredients", back_populates="ingredients")
 
     def __repr__(self):
             pass
@@ -28,9 +44,19 @@ class Ingredient(Base):
 class Recipe(Base):
     __tablename__ = "recipes"
 
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(unique=True)
+
+    # Many to many cardinality through the RecipeIngredient class
+    ingredients: Mapped[list["Ingredient"]] = relationship(secondary="recipe_ingredients", back_populates="recipes")
+
     def __repr__(self):
         pass
 
 
 class RecipeIngredient(Base):
-    pass
+    __tablename__ = "recipe_ingredients"
+
+    # Two primary keys since table for many to many cardinality
+    recipe_id: Mapped[int] = mapped_column(ForeignKey("recipes.id"), primary_key=True)
+    ingredient_id: Mapped[int] = mapped_column(ForeignKey("ingredients.id"), primary_key=True)
