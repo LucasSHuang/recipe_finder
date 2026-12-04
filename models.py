@@ -34,7 +34,7 @@ class Ingredient(Base):
     # Many to one cardinality
     type: Mapped[Optional["Type"]] = relationship(back_populates="ingredients")
 
-    # Many to many cardinality through the RecipeIngredient class
+    # Many to many cardinality through the RecipeIngredient class. Secondary makes it so ingredients can use the recipe_ingredients table to find the recipes directly
     recipes: Mapped[list["Recipe"]] = relationship(secondary="recipe_ingredients", back_populates="ingredients")
 
     def __repr__(self):
@@ -47,7 +47,7 @@ class Recipe(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(unique=True)
 
-    # Many to many cardinality through the RecipeIngredient class
+    # Many to many cardinality through the RecipeIngredient class. Secondary makes it so recipes can use the recipe_ingredients table to find the ingredients directly
     ingredients: Mapped[list["Ingredient"]] = relationship(secondary="recipe_ingredients", back_populates="recipes")
 
     def __repr__(self):
