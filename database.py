@@ -3,12 +3,15 @@ The file that holds the logic to
 initialize and connect to the database.
 """
 
+import os
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session
 
-# Creates the engine to connect with our database.
-# Set echo=True to see every SQL statement SQLAlchemy runs.
-engine = create_engine("sqlite:///recipes.db", echo=False)
+# All of this is essentially copying the database.py from the apartment/pet projects
+DB_FILE = "recipes.db"
+
+engine = create_engine(f"sqlite:///{DB_FILE}", echo=False)
 
 # The session we use to talk to the database
 session = Session(engine)
@@ -21,8 +24,17 @@ class Base(DeclarativeBase):
 
 def init_db():
     """
-    Creates all of the tables. models must be imported first
-    so that every class is registered on Base.metadata.
+    If recipes.db doesn't exist, create it: make the tables, then fill them.
+
+    If the file is already there, do nothing. (create_all() never changes a
+    table that already exists, so to rebuild the tables after changing
+    models.py, delete recipes.db and run again.)
     """
-    import models
+    if os.path.exists(DB_FILE):
+        return
+
+    import models  # registers the model classes with Base
+    from seed import seed_db
+
     Base.metadata.create_all(engine)
+    seed_db(session)

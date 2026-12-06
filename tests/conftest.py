@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from database import Base
 import models  # so the database knows about all our tables
-from app import create_types
+from models import Type
+from seed import TYPES
 
 
 @pytest.fixture
@@ -20,5 +21,7 @@ def test_session():
     Base.metadata.create_all(engine)
     session = Session(engine)
     # Give the test database the premade ingredient types
-    create_types(session)
+    # (fresh copies, since seed.TYPES objects can only belong to one session)
+    session.add_all([Type(id=t.id, name=t.name) for t in TYPES])
+    session.commit()
     return session

@@ -8,18 +8,6 @@ from sqlalchemy import select
 from database import init_db, session
 from models import Ingredient, Recipe, Type
 
-# The premade ingredient types the user picks from - for now, can add custom later
-TYPE_NAMES = [
-    "dairy and eggs",
-    "vegetables",
-    "fruits",
-    "protein",
-    "grains",
-    "spices and seasonings",
-    "other",
-]
-
-
 def print_menu():
     # Show the user every action they can take
     print("\nRecipe Finder")
@@ -68,20 +56,24 @@ def add_ingredient():
         print("Ingredient name can't be empty.")
         return
 
+    # Get the types from the database
+    stmt = select(Type).order_by(Type.id)
+    types = session.scalars(stmt).all()
+
     # Show the types as a numbered list
     print("Pick a type:")
-    for i in range(len(TYPE_NAMES)):
-        print(f"{i + 1}. {TYPE_NAMES[i]}")
+    for i in range(len(types)):
+        print(f"{i + 1}. {types[i].name}")
 
     # Keep asking until they enter a valid type number
     while True:
         choice = input("Type number: ").strip()
-        if choice.isdigit() and 1 <= int(choice) <= len(TYPE_NAMES):
+        if choice.isdigit() and 1 <= int(choice) <= len(types):
             break
-        print(f"Please enter a number from 1 to {len(TYPE_NAMES)}.")
+        print(f"Please enter a number from 1 to {len(types)}.")
 
     # Turn their number into the type name
-    type_name = TYPE_NAMES[int(choice) - 1]
+    type_name = types[int(choice) - 1].name
 
     # Try to add it, and tell the user what happened
     if add_ingredient_to_db(session, name, type_name):
@@ -109,16 +101,21 @@ def add_ingredient_to_db(session, name, type_name):
     session.commit()
     return True
 
-def create_types(session):
-    # Make sure every ingredient type exists in the database
-    for type_name in TYPE_NAMES:
-        # Check if any of the types are in the table
-        stmt = select(Type).where(Type.name == type_name)
-        existing = session.scalars(stmt).first()
-        # If not then add type
-        if existing is None:
-            session.add(Type(name=type_name))
+
+def create_type(session, name):
+    # Clean up the name so no duplicates
+    name = name.strip().lower()
+
+    # Check if this type is already in the database
+    stmt = select(Type).where(Type.name == name)
+    existing = session.scalars(stmt).first()
+    if existing is not None:
+        return False
+
+    # Save the new type
+    session.add(Type(name=name))
     session.commit()
+    return True
 
 
 def remove_ingredient():
@@ -144,10 +141,9 @@ def list_recipes():
 def find_recipes():
     pass
 
-
+# Initialize the database if there is none
 def main():
     init_db()
-    create_types(session)
     run_menu()
 
 
