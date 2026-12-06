@@ -123,7 +123,40 @@ def remove_ingredient():
 
 
 def list_ingredients():
-    pass
+    # Get ingredients grouped by type
+    ingredients_by_type = list_ingredients_by_type(session)
+
+    # Tell the user if nothing is saved yet
+    if len(ingredients_by_type) == 0:
+        print("You don't have any ingredients yet.")
+        return
+
+    # Print each type, then the ingredients under it
+    for type_name in ingredients_by_type:
+        print(f"\n{type_name}:")
+        for name in ingredients_by_type[type_name]:
+            print(f"- {name}")
+
+
+def list_ingredients_by_type(session):
+    # Dictionary of type name
+    ingredients_by_type = {}
+
+    # get every type
+    stmt = select(Type).order_by(Type.id)
+    types = session.scalars(stmt).all()
+
+    for ingredient_type in types:
+        #collect all the names of every ingredient with that type
+        names = []
+        for ingredient in ingredient_type.ingredients:
+            names.append(ingredient.name)
+
+        # Only keep types that have at least one ingredient
+        if len(names) > 0:
+            ingredients_by_type[ingredient_type.name] = names
+
+    return ingredients_by_type
 
 
 def add_recipe():

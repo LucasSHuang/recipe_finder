@@ -3,6 +3,7 @@ from sqlalchemy import select
 import app
 from models import Ingredient
 
+# Tests for add ingredients
 
 # A user should be prompted with which ingredient they want to add
 def test_user_prompted_for_ingredient(monkeypatch, capsys, test_session):
@@ -105,3 +106,63 @@ def test_user_told_if_already_added(monkeypatch, capsys, test_session):
     output = capsys.readouterr().out
     # The user should be told milk is already there
     assert "already in your ingredients" in output
+
+# Tests for list ingredients
+
+# The user sees a list of categories with their ingredients
+def test_user_sees_ingredients_by_type(monkeypatch, capsys, test_session):
+    # Arrange
+    # Make list_ingredients() read from the test database
+    monkeypatch.setattr(app, "session", test_session)
+    app.add_ingredient_to_db(test_session, "milk", "dairy and eggs")
+    app.add_ingredient_to_db(test_session, "carrot", "vegetables")
+
+    # Act
+    app.list_ingredients()
+
+    # Assert
+    # Grab everything list_ingredients() printed
+    output = capsys.readouterr().out
+    assert "dairy and eggs:" in output
+    assert "- milk" in output
+    assert "vegetables:" in output
+    assert "- carrot" in output
+
+
+# Only ingredients stored in the database are included
+def test_only_stored_ingredients_included(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "milk", "dairy and eggs")
+
+    # Act
+    result = app.list_ingredients_by_type(test_session)
+
+    # Assert
+    assert result == {"dairy and eggs": ["milk"]}
+
+
+# Categories with no ingredients are not printed
+def test_empty_categories_not_included(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "milk", "dairy and eggs")
+
+    # Act
+    result = app.list_ingredients_by_type(test_session)
+
+    # Assert
+    # Fruits has no ingredients, so it shouldn't be in the result
+    assert "fruits" not in result
+
+
+# The app tells the user if there are no ingredients stored at all
+def test_user_told_if_no_ingredients(monkeypatch, capsys, test_session):
+    # Arrange
+    # Empty test database, with no ingredients added
+    monkeypatch.setattr(app, "session", test_session)
+
+    # Act
+    app.list_ingredients()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "You don't have any ingredients yet." in output
