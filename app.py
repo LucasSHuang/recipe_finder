@@ -56,7 +56,7 @@ def add_ingredient():
         print("Ingredient name can't be empty.")
         return
 
-    # Get the types from the database (added by seed.py)
+    # Get the types from the database
     stmt = select(Type).order_by(Type.id)
     types = session.scalars(stmt).all()
 
@@ -101,6 +101,23 @@ def add_ingredient_to_db(session, name, type_name):
     session.commit()
     return True
 
+
+def create_type(session, name):
+    # Clean up the name so no duplicates
+    name = name.strip().lower()
+
+    # Check if this type is already in the database
+    stmt = select(Type).where(Type.name == name)
+    existing = session.scalars(stmt).first()
+    if existing is not None:
+        return False
+
+    # Save the new type
+    session.add(Type(name=name))
+    session.commit()
+    return True
+
+
 def remove_ingredient():
     pass
 
@@ -124,7 +141,7 @@ def list_recipes():
 def find_recipes():
     pass
 
-
+# Initialize the database if there is none
 def main():
     init_db()
     run_menu()
