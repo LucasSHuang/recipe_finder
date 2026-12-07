@@ -51,10 +51,11 @@ class Recipe(Base):
     ingredients: Mapped[list["Ingredient"]] = relationship(secondary="recipe_ingredients", back_populates="recipes")
 
     def __repr__(self):
-        result = self.name + ":"
+        # Collect the ingredient names and print them out with the recipe
+        names = []
         for ingredient in self.ingredients:
-            result = result + " " + ingredient.name
-        return result
+            names.append(ingredient.name)
+        return self.name + ": " + ", ".join(names)
 
 
 class RecipeIngredient(Base):

@@ -61,8 +61,8 @@ def test_recipe_added_to_database(test_session):
     result = app.add_recipe_to_db(test_session, "pancakes", ["eggs"])
 
     # Assert
-    assert result == True
-    # The omelette should now be found in the database
+    assert result.name == "pancakes"
+    # Pancakes should now be found in the database
     stmt = select(Recipe).where(Recipe.name == "pancakes")
     pancakes = test_session.scalars(stmt).first()
     assert pancakes is not None

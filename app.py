@@ -100,10 +100,9 @@ def add_ingredient_to_db(session, name, type_name):
 
     # Check if this ingredient is already in the database
     stmt = select(Ingredient).where(Ingredient.name == name)
-    existing = session.scalars(stmt).first()
-    if existing is not None:
-        # Need to swap name with repr later
-        raise DuplicateIngredientError(f"{name} is already in your ingredients.")
+    result = session.scalars(stmt).first()
+    if result is not None:
+        raise DuplicateIngredientError(f"{result} is already in your ingredients.")
 
     # Find the type the user picked
     stmt = select(Type).where(Type.name == type_name)
@@ -208,10 +207,10 @@ def add_recipe():
 
         ingredient_names.append(ingredient_name)
 
-    # Try to add it and tell the user what happened, need to make a repr or maybe not since only the name
+    # Try to add it and tell the user what happened
     try:
-        add_recipe_to_db(session, name, ingredient_names)
-        print(f"Added {name}")
+        recipe = add_recipe_to_db(session, name, ingredient_names)
+        print(f"Added {recipe.name}")
     except DuplicateRecipeError as error:
         print(error)
 
@@ -224,7 +223,6 @@ def find_ingredient(session, name):
     stmt = select(Ingredient).where(Ingredient.name == name)
     result = session.scalars(stmt).first()
     if result is None:
-        # Need to change this to the repr when we add it later
         raise IngredientNotFoundError(f"{name} doesn't exist in your ingredients.")
     return result
 
@@ -235,7 +233,6 @@ def check_recipe_ingredient(session, name, current_ingredients):
 
     # Don't let the same ingredient go in one recipe twice
     if name in current_ingredients:
-        # Need to change this to the repr when we add it later
         raise DuplicateIngredientError(f"{name} is already in this recipe.")
 
     # Find it in the database
@@ -265,10 +262,11 @@ def add_recipe_to_db(session, name, ingredient_names):
         ingredients.append(check_recipe_ingredient(session, ingredient_name, current_ingredients))
         current_ingredients.append(ingredient_name.strip().lower())
 
-    # Save the new recipe linked to its ingredients
-    session.add(Recipe(name=name, ingredients=ingredients))
+    # Save the new recipe linked to its ingredients and hand it back
+    recipe = Recipe(name=name, ingredients=ingredients)
+    session.add(recipe)
     session.commit()
-    return True
+    return recipe
 
 
 def remove_recipe():
