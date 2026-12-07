@@ -131,7 +131,33 @@ def create_type(session, name):
 
 
 def remove_ingredient():
-    pass
+    # Stop if there's nothing to remove
+    if len(list_ingredients_by_type(session)) == 0:
+        print("You don't have any ingredients yet.")
+        return
+
+    # Show what they have so they know what to remove
+    list_ingredients()
+
+    # Ask which one to remove
+    name = input("\nIngredient to remove: ")
+
+    # Remove ingredient
+    try:
+        ingredient = remove_ingredient_from_db(session, name)
+        print(f"Removed {ingredient}!")
+    except IngredientNotFoundError as error:
+        print(error)
+
+
+def remove_ingredient_from_db(session, name):
+    # Find the ingredient (only if it exists)
+    ingredient = find_ingredient(session, name)
+
+    # Delete it and save the change
+    session.delete(ingredient)
+    session.commit()
+    return ingredient
 
 
 def list_ingredients():

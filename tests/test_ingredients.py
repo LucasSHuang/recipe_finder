@@ -168,3 +168,83 @@ def test_user_told_if_no_ingredients(monkeypatch, capsys, test_session):
     # Assert
     output = capsys.readouterr().out
     assert "You don't have any ingredients yet." in output
+
+
+# Tests for remove ingredients
+
+# The ingredient is deleted from the database
+def test_ingredient_removed_from_database(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "milk", "dairy and eggs")
+
+    # Act
+    app.remove_ingredient_from_db(test_session, "milk")
+
+    # Assert
+    # Milk should no longer be found in the database
+    stmt = select(Ingredient).where(Ingredient.name == "milk")
+    milk = test_session.scalars(stmt).first()
+    assert milk is None
+
+
+# Removing is case-insensitive
+def test_remove_is_case_insensitive(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "milk", "dairy and eggs")
+
+    # Act
+    app.remove_ingredient_from_db(test_session, "MILK")
+
+    # Assert
+    # No ingredients should be left
+    all_ingredients = test_session.scalars(select(Ingredient)).all()
+    assert len(all_ingredients) == 0
+
+
+# Removing an ingredient that isn't saved raises an error
+def test_remove_missing_ingredient_errors(test_session):
+    # Act + Assert
+    # Egg was never added, so removing it should raise an error
+    with pytest.raises(app.IngredientNotFoundError):
+        app.remove_ingredient_from_db(test_session, "egg")
+
+
+# The user sees their ingredients, picks one, and is told it was removed
+def test_user_told_ingredient_removed(monkeypatch, capsys, test_session):
+    # Arrange
+    # Make remove_ingredient() use the test database
+    monkeypatch.setattr(app, "session", test_session)
+    app.add_ingredient_to_db(test_session, "milk", "dairy and eggs")
+
+    # The pretend user types "milk"
+    answers = ["milk"]
+
+    # Hands back the next answer each time it's called
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    # Use fake_input instead of the real input() during this test
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.remove_ingredient()
+
+    # Assert
+    output = capsys.readouterr().out
+    # The list was shown first, then the success message
+    assert "- milk" in output
+    assert "Removed milk!" in output
+
+
+# The user is told if there's nothing to remove
+def test_user_told_if_nothing_to_remove(monkeypatch, capsys, test_session):
+    # Arrange
+    # Empty test database, with no ingredients added
+    monkeypatch.setattr(app, "session", test_session)
+
+    # Act
+    app.remove_ingredient()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "You don't have any ingredients yet." in output
