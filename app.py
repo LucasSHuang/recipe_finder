@@ -18,6 +18,9 @@ class DuplicateIngredientError(Exception):
 class DuplicateRecipeError(Exception):
     pass
 
+class RecipeNotFoundError(Exception):
+    pass
+
 
 def print_menu():
     # Show the user every action they can take
@@ -159,7 +162,6 @@ def remove_ingredient_from_db(session, name):
     session.commit()
     return ingredient
 
-
 def list_ingredients():
     # Get ingredients grouped by type
     ingredients_by_type = list_ingredients_by_type(session)
@@ -196,13 +198,16 @@ def list_ingredients_by_type(session):
 
     return ingredients_by_type
 
+def get_recipe_name():
+     # Ask for the recipe name
+        name = input("Recipe name: ").strip().lower()
+        if name == "":
+            print("Recipe name can't be empty.")
+            return
+        return name
 
 def add_recipe():
-    # Ask for the recipe name
-    name = input("Recipe name: ").strip().lower()
-    if name == "":
-        print("Recipe name can't be empty.")
-        return
+    name = get_recipe_name()
 
     # Stop if this recipe already exists
     try:
@@ -296,7 +301,37 @@ def add_recipe_to_db(session, name, ingredient_names):
 
 
 def remove_recipe():
-    pass
+    # Ask for the recipe name
+    name = get_recipe_name()
+
+    # Try to remove it and tell the user what happened
+    try:
+        remove_recipe_from_db(session, name)
+        print(f"Removed {name}!")
+    except RecipeNotFoundError as error:
+        print(error)
+
+
+def find_recipe(session, name):
+    # Clean up the name so it matches how it was saved
+    name = name.strip().lower()
+
+    # Look up the recipe and error if it isn't there
+    stmt = select(Recipe).where(Recipe.name == name)
+    result = session.scalars(stmt).first()
+    if result is None:
+        raise RecipeNotFoundError(f"{name} doesn't exist in your recipes.")
+    return result
+
+
+def remove_recipe_from_db(session, name):
+    # Find the recipe 
+    recipe = find_recipe(session, name)
+
+    # Delete it the recipe and removes rows in recipe_ingredients but the ingredients stay in the database
+    session.delete(recipe)
+    session.commit()
+    return True
 
 
 def list_recipes():
