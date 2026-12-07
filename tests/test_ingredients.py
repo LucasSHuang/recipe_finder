@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import select
 
 import app
@@ -69,12 +70,11 @@ def test_case_insensitive_no_duplicates(test_session):
     # Arrange
     app.add_ingredient_to_db(test_session, "Milk", "dairy and eggs")
 
-    # Act
-    # Same ingredient, different capitalization
-    result = app.add_ingredient_to_db(test_session, "MILK", "dairy and eggs")
+    # Act + Assert
+    # Same ingredient with different capitalization should raise error
+    with pytest.raises(app.DuplicateIngredientError):
+        app.add_ingredient_to_db(test_session, "MILK", "dairy and eggs")
 
-    # Assert
-    assert result == False
     # Only one ingredient should be saved
     all_ingredients = test_session.scalars(select(Ingredient)).all()
     assert len(all_ingredients) == 1
