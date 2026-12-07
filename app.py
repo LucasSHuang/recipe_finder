@@ -220,6 +220,10 @@ def get_recipe_name():
 def add_recipe():
     name = get_recipe_name()
 
+    # Stop if the name was empty
+    if name is None:
+        return
+
     # Stop if this recipe already exists
     try:
         check_recipe_name(session, name)
@@ -301,6 +305,10 @@ def add_recipe_to_db(session, name, ingredient_names):
 def remove_recipe():
     # Ask for the recipe name
     name = get_recipe_name()
+
+    # Stop if the name was empty
+    if name is None:
+        return
 
     # Try to remove it and tell the user what happened
     try:
