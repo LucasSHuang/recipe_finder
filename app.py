@@ -147,12 +147,12 @@ def list_ingredients():
     # Print each type, then the ingredients under it
     for type_name in ingredients_by_type:
         print(f"\n{type_name}:")
-        for name in ingredients_by_type[type_name]:
-            print(f"- {name}")
+        for ingredient in ingredients_by_type[type_name]:
+            print(f"- {ingredient}")
 
 
 def list_ingredients_by_type(session):
-    # Dictionary of type name
+    # Dictionary of type name -> list of ingredients
     ingredients_by_type = {}
 
     # get every type
@@ -160,14 +160,14 @@ def list_ingredients_by_type(session):
     types = session.scalars(stmt).all()
 
     for ingredient_type in types:
-        # Collect all the names of every ingredient with that type
-        names = []
+        # Collect all the ingredients with that type
+        ingredients = []
         for ingredient in ingredient_type.ingredients:
-            names.append(ingredient.name)
+            ingredients.append(ingredient)
 
         # Only keep types that have at least one ingredient
-        if len(names) > 0:
-            ingredients_by_type[ingredient_type.name] = names
+        if len(ingredients) > 0:
+            ingredients_by_type[ingredient_type.name] = ingredients
 
     return ingredients_by_type
 
