@@ -211,7 +211,7 @@ def add_recipe():
     # Try to add it and tell the user what happened, need to make a repr or maybe not since only the name
     try:
         add_recipe_to_db(session, name, ingredient_names)
-        print(f"Added {name}!")
+        print(f"Added {name}")
     except DuplicateRecipeError as error:
         print(error)
 
