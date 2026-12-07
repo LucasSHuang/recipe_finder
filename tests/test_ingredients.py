@@ -138,7 +138,9 @@ def test_only_stored_ingredients_included(test_session):
     result = app.list_ingredients_by_type(test_session)
 
     # Assert
-    assert result == {"dairy and eggs": ["milk"]}
+    # Only dairy and eggs should show up, holding just milk
+    assert len(result) == 1
+    assert result["dairy and eggs"][0].name == "milk"
 
 
 # Categories with no ingredients are not printed

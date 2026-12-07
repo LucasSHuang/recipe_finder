@@ -21,7 +21,7 @@ class Type(Base):
     ingredients: Mapped[list["Ingredient"]] = relationship(back_populates="type")
 
     def __repr__(self):
-            pass
+        return self.name
 
 
 class Ingredient(Base):
@@ -38,7 +38,7 @@ class Ingredient(Base):
     recipes: Mapped[list["Recipe"]] = relationship(secondary="recipe_ingredients", back_populates="ingredients")
 
     def __repr__(self):
-            pass
+        return self.name
 
 
 class Recipe(Base):
@@ -51,7 +51,10 @@ class Recipe(Base):
     ingredients: Mapped[list["Ingredient"]] = relationship(secondary="recipe_ingredients", back_populates="recipes")
 
     def __repr__(self):
-        pass
+        result = self.name + ":"
+        for ingredient in self.ingredients:
+            result = result + " " + ingredient.name
+        return result
 
 
 class RecipeIngredient(Base):
