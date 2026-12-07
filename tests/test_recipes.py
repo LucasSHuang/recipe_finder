@@ -286,17 +286,17 @@ def test_remove_recipe_keeps_ingredients(test_session):
 
     # Assert
     # Both ingredients are still saved
-    all_ingredients = test_session.scalars(select(Ingredient)).all()
-    assert len(all_ingredients) == 2
+    ingredients = test_session.scalars(select(Ingredient)).all()
+    assert len(ingredients) == 2
     # No leftover rows in the recipe_ingredients table
-    all_links = test_session.scalars(select(RecipeIngredient)).all()
-    assert len(all_links) == 0
+    rows = test_session.scalars(select(RecipeIngredient)).all()
+    assert len(rows) == 0
 
 
 # Removing a recipe that doesn't exist raises an error
 def test_remove_recipe_must_exist(test_session):
     # Arrange
-    # Nothing added, so pancakes doesn't exist
+    # Nothing added
 
     # Act + Assert
     with pytest.raises(app.RecipeNotFoundError):

@@ -162,6 +162,17 @@ def remove_ingredient_from_db(session, name):
     session.commit()
     return ingredient
 
+def find_ingredient(session, name):
+    # Clean up the name so no duplicates
+    name = name.strip().lower()
+
+    # Look up the ingredient and error if it isn't there
+    stmt = select(Ingredient).where(Ingredient.name == name)
+    result = session.scalars(stmt).first()
+    if result is None:
+        raise IngredientNotFoundError(f"{name} doesn't exist in your ingredients.")
+    return result
+
 def list_ingredients():
     # Get ingredients grouped by type
     ingredients_by_type = list_ingredients_by_type(session)
@@ -244,19 +255,6 @@ def add_recipe():
         print(f"Added {recipe.name}")
     except DuplicateRecipeError as error:
         print(error)
-
-
-def find_ingredient(session, name):
-    # Clean up the name so no duplicates
-    name = name.strip().lower()
-
-    # Look up the ingredient and error if it isn't there
-    stmt = select(Ingredient).where(Ingredient.name == name)
-    result = session.scalars(stmt).first()
-    if result is None:
-        raise IngredientNotFoundError(f"{name} doesn't exist in your ingredients.")
-    return result
-
 
 def check_recipe_ingredient(session, name, current_ingredients):
     # Clean up the name so no duplicates
