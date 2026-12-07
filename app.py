@@ -8,6 +8,17 @@ from sqlalchemy import select
 from database import init_db, session
 from models import Ingredient, Recipe, Type
 
+# Custom errors
+class IngredientNotFoundError(Exception):
+    pass
+
+class DuplicateIngredientError(Exception):
+    pass
+
+class DuplicateRecipeError(Exception):
+    pass
+
+
 def print_menu():
     # Show the user every action they can take
     print("\nRecipe Finder")
@@ -75,22 +86,24 @@ def add_ingredient():
     # Turn their number into the type name
     type_name = types[int(choice) - 1].name
 
-    # Try to add it, and tell the user what happened
-    if add_ingredient_to_db(session, name, type_name):
+    # Try to add it and show what happened
+    try:
+        add_ingredient_to_db(session, name, type_name)
         print(f"Added {name}!")
-    else:
-        print(f"{name} is already in your ingredients.")
+    except DuplicateIngredientError as error:
+        print(error)
 
 
 def add_ingredient_to_db(session, name, type_name):
-    # Clean up the name so "  Eggs " and "eggs" count as the same ingredient
+    # Clean up the name so no duplicates
     name = name.strip().lower()
 
     # Check if this ingredient is already in the database
     stmt = select(Ingredient).where(Ingredient.name == name)
     existing = session.scalars(stmt).first()
     if existing is not None:
-        return False
+        # Need to swap name with repr later
+        raise DuplicateIngredientError(f"{name} is already in your ingredients.")
 
     # Find the type the user picked
     stmt = select(Type).where(Type.name == type_name)
@@ -147,7 +160,7 @@ def list_ingredients_by_type(session):
     types = session.scalars(stmt).all()
 
     for ingredient_type in types:
-        #collect all the names of every ingredient with that type
+        # Collect all the names of every ingredient with that type
         names = []
         for ingredient in ingredient_type.ingredients:
             names.append(ingredient.name)
@@ -160,7 +173,102 @@ def list_ingredients_by_type(session):
 
 
 def add_recipe():
-    pass
+    # Ask for the recipe name
+    name = input("Recipe name: ").strip().lower()
+    if name == "":
+        print("Recipe name can't be empty.")
+        return
+
+    # Stop if this recipe already exists
+    try:
+        check_recipe_name(session, name)
+    except DuplicateRecipeError as error:
+        print(error)
+        return
+
+    # Keep asking for ingredients until they press Enter on an empty line
+    print("Enter the ingredients one at a time. Press Enter on an empty line when done.")
+    ingredient_names = []
+    while True:
+        ingredient_name = input("Ingredient: ").strip().lower()
+
+        # Empty line means completed but check for at least one ingredient
+        if ingredient_name == "":
+            if len(ingredient_names) == 0:
+                print("A recipe needs at least one ingredient.")
+                continue
+            break
+
+        # Make sure it isn't already in this recipe or that it even exists
+        try:
+            check_recipe_ingredient(session, ingredient_name, ingredient_names)
+        except (IngredientNotFoundError, DuplicateIngredientError) as error:
+            print(f"{error} Try again.")
+            continue
+
+        ingredient_names.append(ingredient_name)
+
+    # Try to add it and tell the user what happened, need to make a repr or maybe not since only the name
+    try:
+        add_recipe_to_db(session, name, ingredient_names)
+        print(f"Added {name}")
+    except DuplicateRecipeError as error:
+        print(error)
+
+
+def find_ingredient(session, name):
+    # Clean up the name so no duplicates
+    name = name.strip().lower()
+
+    # Look up the ingredient and error if it isn't there
+    stmt = select(Ingredient).where(Ingredient.name == name)
+    result = session.scalars(stmt).first()
+    if result is None:
+        # Need to change this to the repr when we add it later
+        raise IngredientNotFoundError(f"{name} doesn't exist in your ingredients.")
+    return result
+
+
+def check_recipe_ingredient(session, name, current_ingredients):
+    # Clean up the name so no duplicates
+    name = name.strip().lower()
+
+    # Don't let the same ingredient go in one recipe twice
+    if name in current_ingredients:
+        # Need to change this to the repr when we add it later
+        raise DuplicateIngredientError(f"{name} is already in this recipe.")
+
+    # Find it in the database
+    return find_ingredient(session, name)
+
+
+def check_recipe_name(session, name):
+    # Clean up the name so no duplicates
+    name = name.strip().lower()
+
+    # Error if a recipe with this name is already in the database
+    stmt = select(Recipe).where(Recipe.name == name)
+    existing = session.scalars(stmt).first()
+    if existing is not None:
+        raise DuplicateRecipeError(f"{name} is already in your recipes.")
+    return name
+
+
+def add_recipe_to_db(session, name, ingredient_names):
+    # Make sure it's not a duplicate
+    name = check_recipe_name(session, name)
+
+    # Find each ingredient and error if one is missing or if one is listed twice
+    ingredients = []
+    current_ingredients = []
+    for ingredient_name in ingredient_names:
+        ingredients.append(check_recipe_ingredient(session, ingredient_name, current_ingredients))
+        current_ingredients.append(ingredient_name.strip().lower())
+
+    # Save the new recipe linked to its ingredients
+    session.add(Recipe(name=name, ingredients=ingredients))
+    session.commit()
+    return True
 
 
 def remove_recipe():
