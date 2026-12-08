@@ -21,6 +21,9 @@ class DuplicateRecipeError(Exception):
 class RecipeNotFoundError(Exception):
     pass
 
+class IngredientOutOfStockError(Exception):
+    pass
+
 
 def print_menu():
     # Show the user every action they can take
@@ -105,7 +108,14 @@ def add_ingredient_to_db(session, name, type_name):
     stmt = select(Ingredient).where(Ingredient.name == name)
     result = session.scalars(stmt).first()
     if result is not None:
-        raise DuplicateIngredientError(f"{result} is already in your ingredients.")
+        # Already have it so it's a duplicate
+        if result.in_stock:
+            raise DuplicateIngredientError(f"{result} is already in your ingredients.")
+
+        # Ran out of it before so just put it back in stock
+        result.in_stock = True
+        session.commit()
+        return True
 
     # Find the type the user picked
     stmt = select(Type).where(Type.name == type_name)
@@ -149,7 +159,7 @@ def remove_ingredient():
     try:
         ingredient = remove_ingredient_from_db(session, name)
         print(f"Removed {ingredient}!")
-    except IngredientNotFoundError as error:
+    except (IngredientNotFoundError, IngredientOutOfStockError) as error:
         print(error)
 
 
@@ -157,8 +167,12 @@ def remove_ingredient_from_db(session, name):
     # Find the ingredient (only if it exists)
     ingredient = find_ingredient(session, name)
 
-    # Delete it and save the change
-    session.delete(ingredient)
+    # Can't remove something they already ran out of
+    if not ingredient.in_stock:
+        raise IngredientOutOfStockError(f"You're already out of {ingredient}.")
+
+    # Mark it out of stock instead of deleting it so recipes keep their full ingredient list
+    ingredient.in_stock = False
     session.commit()
     return ingredient
 
@@ -198,10 +212,11 @@ def list_ingredients_by_type(session):
     types = session.scalars(stmt).all()
 
     for ingredient_type in types:
-        # Collect all the ingredients with that type
+        # Collect all the in stock ingredients with that type
         ingredients = []
         for ingredient in ingredient_type.ingredients:
-            ingredients.append(ingredient)
+            if ingredient.in_stock:
+                ingredients.append(ingredient)
 
         # Only keep types that have at least one ingredient
         if len(ingredients) > 0:
@@ -345,7 +360,37 @@ def list_recipes():
 
 
 def find_recipes():
-    pass
+    # Get the recipes they have everything for
+    recipes = find_recipes_from_db(session)
+
+    # Tell the user if they can't make anything
+    if len(recipes) == 0:
+        print("You can't make any recipes with your current ingredients.")
+        return
+
+    # Print each recipe with its ingredients
+    print("\nRecipes you can make:")
+    for recipe in recipes:
+        print(f"- {recipe}")
+
+
+def find_recipes_from_db(session):
+    # Get every recipe in alphabetical order
+    stmt = select(Recipe).order_by(Recipe.name)
+    recipes = session.scalars(stmt).all()
+
+    # Keep only the recipes where every ingredient is in stock
+    possible = []
+    for recipe in recipes:
+        is_valid = True
+        for ingredient in recipe.ingredients:
+            if not ingredient.in_stock:
+                is_valid = False
+                break
+        if is_valid:
+            possible.append(recipe)
+
+    return possible
 
 # Initialize the database if there is none
 def main():

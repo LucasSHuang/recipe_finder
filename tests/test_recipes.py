@@ -341,3 +341,85 @@ def test_remove_recipe_empty_name(monkeypatch, capsys, test_session):
     # Assert
     output = capsys.readouterr().out
     assert "Recipe name can't be empty." in output
+
+# Tests for find recipes
+
+# A recipe shows up when every ingredient is in stock
+def test_recipe_found_when_all_in_stock(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+    app.add_ingredient_to_db(test_session, "milk", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "pancakes", ["eggs", "milk"])
+
+    # Act
+    result = app.find_recipes_from_db(test_session)
+
+    # Assert
+    assert len(result) == 1
+    assert result[0].name == "pancakes"
+
+
+# A recipe doesn't show up if one of its ingredients is out of stock
+def test_recipe_not_found_when_missing_ingredient(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+    app.add_ingredient_to_db(test_session, "milk", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "pancakes", ["eggs", "milk"])
+    app.add_recipe_to_db(test_session, "omelette", ["eggs"])
+    app.remove_ingredient_from_db(test_session, "milk")
+
+    # Act
+    result = app.find_recipes_from_db(test_session)
+
+    # Assert
+    # Only the omelette can still be made
+    names = []
+    for recipe in result:
+        names.append(recipe.name)
+    assert names == ["omelette"]
+
+# A recipe can be made again once the missing ingredient is restocked
+def test_recipe_found_after_restock(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "omelette", ["eggs"])
+    app.remove_ingredient_from_db(test_session, "eggs")
+
+    # Act
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+
+    # Assert
+    result = app.find_recipes_from_db(test_session)
+    assert len(result) == 1
+
+
+# The user sees the recipes they can make
+def test_user_sees_recipes_they_can_make(monkeypatch, capsys, test_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", test_session)
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "omelette", ["eggs"])
+
+    # Act
+    app.find_recipes()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "Recipes you can make:" in output
+    assert "- omelette: eggs" in output
+
+
+# The user is told if they can't make anything
+def test_user_told_if_no_recipes_can_be_made(monkeypatch, capsys, test_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", test_session)
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "omelette", ["eggs"])
+    app.remove_ingredient_from_db(test_session, "eggs")
+
+    # Act
+    app.find_recipes()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "You can't make any recipes with your current ingredients." in output
