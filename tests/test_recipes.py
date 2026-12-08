@@ -2,9 +2,9 @@ import pytest
 from sqlalchemy import select
 
 import app
-from models import Recipe
+from models import Ingredient, Recipe, RecipeIngredient
 
-# Tests for add recipes
+# Tests for add recipe
 
 # A user should be prompted with which recipe they want to add
 def test_user_prompted_for_recipe(monkeypatch, capsys, test_session):
@@ -201,3 +201,143 @@ def test_recipe_needs_an_ingredient(monkeypatch, capsys, test_session):
     output = capsys.readouterr().out
     assert "A recipe needs at least one ingredient." in output
     assert "Added pancakes" in output
+
+# Tests for remove recipe
+
+
+# A user should be prompted with which recipe they want to remove
+def test_user_prompted_for_recipe_to_remove(monkeypatch, capsys, test_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", test_session)
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "pancakes", ["eggs"])
+
+    answers = ["pancakes"]
+
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.remove_recipe()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "Removed pancakes" in output
+
+
+# A removed recipe is no longer in the database
+def test_recipe_removed_from_database(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "pancakes", ["eggs"])
+
+    # Act
+    result = app.remove_recipe_from_db(test_session, "pancakes")
+
+    # Assert
+    assert result is True
+    stmt = select(Recipe).where(Recipe.name == "pancakes")
+    result = test_session.scalars(stmt).first()
+    assert result is None
+
+
+# The user's input is case-insensitive when removing a recipe
+def test_remove_recipe_case_insensitive(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "pancakes", ["eggs"])
+
+    # Act
+    app.remove_recipe_from_db(test_session, "  PANCAKES  ")
+
+    # Assert
+    all_recipes = test_session.scalars(select(Recipe)).all()
+    assert len(all_recipes) == 0
+
+
+# Removing a recipe only removes that recipe
+def test_remove_recipe_leaves_other_recipes(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "pancakes", ["eggs"])
+    app.add_recipe_to_db(test_session, "omelette", ["eggs"])
+
+    # Act
+    app.remove_recipe_from_db(test_session, "pancakes")
+
+    # Assert
+    # Omelette should still be saved
+    all_recipes = test_session.scalars(select(Recipe)).all()
+    assert len(all_recipes) == 1
+    assert all_recipes[0].name == "omelette"
+
+
+# Removing a recipe keeps its ingredients but deletes its links to them
+def test_remove_recipe_keeps_ingredients(test_session):
+    # Arrange
+    app.add_ingredient_to_db(test_session, "eggs", "dairy and eggs")
+    app.add_ingredient_to_db(test_session, "milk", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "pancakes", ["eggs", "milk"])
+
+    # Act
+    app.remove_recipe_from_db(test_session, "pancakes")
+
+    # Assert
+    # Both ingredients are still saved
+    ingredients = test_session.scalars(select(Ingredient)).all()
+    assert len(ingredients) == 2
+    # No leftover rows in the recipe_ingredients table
+    rows = test_session.scalars(select(RecipeIngredient)).all()
+    assert len(rows) == 0
+
+
+# Removing a recipe that doesn't exist raises an error
+def test_remove_recipe_must_exist(test_session):
+    # Arrange
+    # Nothing added
+
+    # Act + Assert
+    with pytest.raises(app.RecipeNotFoundError):
+        app.remove_recipe_from_db(test_session, "pancakes")
+
+
+# The code tells the cook if the recipe they want to remove doesn't exist
+def test_user_told_if_recipe_doesnt_exist(monkeypatch, capsys, test_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", test_session)
+
+    answers = ["pancakes"]
+
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.remove_recipe()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "pancakes doesn't exist in your recipes." in output
+
+
+# The code tells the cook if they enter an empty recipe name
+def test_remove_recipe_empty_name(monkeypatch, capsys, test_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", test_session)
+
+    answers = [""]
+
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.remove_recipe()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "Recipe name can't be empty." in output
