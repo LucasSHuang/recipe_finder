@@ -60,7 +60,11 @@ def run_menu():
         elif choice == "5":
             remove_recipe()
         elif choice == "6":
-            list_recipes()
+            # Catch the error if there are no recipes
+            try:
+                list_recipes()
+            except NoRecipeError as error:
+                print(error)
         elif choice == "7":
             find_recipes()
         elif choice == "8":
@@ -234,13 +238,10 @@ def list_ingredients_by_type(session):
 def update_ingredients():
     # Stop if there are no recipes to cook
     try:
-        list_recipes_from_db(session)
+        list_recipes()
     except NoRecipeError as error:
         print(error)
         return
-
-    # Show their recipes so they know the exact names
-    list_recipes()
 
     # Ask which recipe they made
     recipe_name = input("Which recipe did you make? ")
@@ -365,13 +366,10 @@ def add_recipe_to_db(session, name, ingredient_names):
 def remove_recipe():
     # Stop if there's nothing to remove
     try:
-        list_recipes_from_db(session)
+        list_recipes()
     except NoRecipeError as error:
         print(error)
         return
-
-    # Show what they have so they know what to remove
-    list_recipes()
 
     # Ask for the recipe name
     name = get_recipe_name()
@@ -411,12 +409,8 @@ def remove_recipe_from_db(session, name):
 
 
 def list_recipes():
-    # Get every saved recipe and tell the user if nothing is saved yet
-    try:
-        recipes = list_recipes_from_db(session)
-    except NoRecipeError as error:
-        print(error)
-        return
+    # Get every saved recipe
+    recipes = list_recipes_from_db(session)
 
     # Print each recipe with its ingredients
     print("\nYour recipes:")

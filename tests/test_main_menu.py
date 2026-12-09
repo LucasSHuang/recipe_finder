@@ -75,3 +75,25 @@ def test_zero_exits(monkeypatch, capsys):
     output = capsys.readouterr().out
     # The goodbye message means the quit option ran
     assert "Goodbye!" in output
+
+
+# Listing recipes with none saved tells the user and goes back to the menu
+def test_list_recipes_with_none_keeps_menu_running(monkeypatch, capsys, test_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", test_session)
+    # The user picks list recipes, then "0" to quit
+    answers = ["6", "0"]
+
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.run_menu()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "You don't have any recipes yet." in output
+    # The menu kept going until they chose to quit
+    assert "Goodbye!" in output
