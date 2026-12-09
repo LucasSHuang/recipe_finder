@@ -251,3 +251,122 @@ def test_user_told_if_nothing_to_remove(monkeypatch, capsys, test_session):
     assert "You don't have any ingredients yet." in output
 
 # Potentially need to add tests here for the new in_stock variable
+
+
+# Tests for update ingredients
+
+# Test database with pasta, tomato, cheese and a spaghetti recipe that uses them
+@pytest.fixture
+def spaghetti_session(test_session):
+    app.add_ingredient_to_db(test_session, "pasta", "grains")
+    app.add_ingredient_to_db(test_session, "tomato", "vegetables")
+    app.add_ingredient_to_db(test_session, "cheese", "dairy and eggs")
+    app.add_recipe_to_db(test_session, "spaghetti", ["pasta", "tomato", "cheese"])
+    return test_session
+
+
+# User prompted for which recipe they made
+def test_user_prompted_for_recipe_made(monkeypatch, capsys, spaghetti_session):
+    # Arrange
+    # Make update_ingredients() use the test database
+    monkeypatch.setattr(app, "session", spaghetti_session)
+
+    # The pretend user says they made spaghetti
+    answers = ["spaghetti"]
+
+    # Hands back the next answer each time it's called
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    # Use fake_input instead of the real input() during this test
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.update_ingredients()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "Made spaghetti!" in output
+
+
+# The user's input should be case-insensitive
+def test_cooked_recipe_case_insensitive(spaghetti_session):
+    # Act
+    recipe = app.update_ingredients_in_db(spaghetti_session, "SPAGHETTI")
+
+    # Assert
+    assert recipe.name == "spaghetti"
+
+
+# The app uses up the ingredients in that recipe
+def test_recipe_ingredients_used_up(spaghetti_session):
+    # Act
+    recipe = app.update_ingredients_in_db(spaghetti_session, "spaghetti")
+
+    # Assert
+    # Every ingredient in the recipe should be out of stock
+    for ingredient in recipe.ingredients:
+        assert ingredient.in_stock == False
+
+
+# The app tells the user if cooking that recipe is valid
+def test_user_told_if_cant_make_recipe(monkeypatch, capsys, spaghetti_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", spaghetti_session)
+    # They ran out of cheese, so they can't make spaghetti
+    app.remove_ingredient_from_db(spaghetti_session, "cheese")
+
+    # The pretend user says they made spaghetti
+    answers = ["spaghetti"]
+
+    # Hands back the next answer each time it's called
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    # Use fake_input instead of the real input() during this test
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.update_ingredients()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "you're out of cheese" in output
+    # Pasta should not have been used up since the recipe failed
+    pasta = app.find_ingredient(spaghetti_session, "pasta")
+    assert pasta.in_stock == True
+
+
+# The app tells the user if that recipe exists
+def test_user_told_if_recipe_doesnt_exist(monkeypatch, capsys, spaghetti_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", spaghetti_session)
+
+    # The pretend user says they made pizza, which isn't saved
+    answers = ["pizza"]
+
+    # Hands back the next answer each time it's called
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    # Use fake_input instead of the real input() during this test
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.update_ingredients()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "pizza doesn't exist in your recipes." in output
+
+
+# Changes saved to database
+def test_cooked_recipe_changes_saved(spaghetti_session):
+    # Act
+    app.update_ingredients_in_db(spaghetti_session, "spaghetti")
+
+    # Assert
+    # Ask the database directly: no ingredients should still be in stock
+    stmt = select(Ingredient).where(Ingredient.in_stock == True)
+    in_stock = spaghetti_session.scalars(stmt).all()
+    assert len(in_stock) == 0
