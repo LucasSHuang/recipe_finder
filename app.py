@@ -35,6 +35,7 @@ def print_menu():
     print("5. Remove recipe")
     print("6. List recipes")
     print("7. Find recipes I can make")
+    print("8. Update Ingredients (cooked a recipe)")
     print("0. Quit")
 
 
@@ -59,11 +60,13 @@ def run_menu():
             list_recipes()
         elif choice == "7":
             find_recipes()
+        elif choice == "8":
+            update_ingredients()
         elif choice == "0":
             print("Goodbye!")
             break
         else:
-            print("Invalid choice. Please enter a number from 0 to 7.")
+            print("Invalid choice. Please enter a number from 0 to 8.")
 
 
 def add_ingredient():
@@ -223,6 +226,35 @@ def list_ingredients_by_type(session):
             ingredients_by_type[ingredient_type.name] = ingredients
 
     return ingredients_by_type
+
+
+def update_ingredients():
+    # Ask which recipe they made
+    recipe_name = input("Which recipe did you make? ")
+
+    # Try to use up its ingredients and show what happened
+    try:
+        recipe = update_ingredients_in_db(session, recipe_name)
+        print(f"Made {recipe.name}! Its ingredients were used up. ")
+    except (RecipeNotFoundError, IngredientOutOfStockError) as error:
+        print(error)
+
+
+def update_ingredients_in_db(session, recipe_name):
+    # Find the recipe (errors if it doesn't exist)
+    recipe = find_recipe(session, recipe_name)
+
+    # Make sure they have every ingredient
+    for ingredient in recipe.ingredients:
+        if not ingredient.in_stock:
+            raise IngredientOutOfStockError(f"You can't make {recipe.name}, you're out of {ingredient}.")
+
+    # Use up every ingredient in the recipe
+    for ingredient in recipe.ingredients:
+        ingredient.in_stock = False
+    session.commit()
+    return recipe
+
 
 def get_recipe_name():
      # Ask for the recipe name
