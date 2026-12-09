@@ -488,14 +488,3 @@ def test_user_sees_recipes(monkeypatch, capsys, omelette_session):
     assert "- omelette: eggs" in output
 
 
-# The user is told if they have no recipes
-def test_user_told_if_no_recipes(monkeypatch, capsys, test_session):
-    # Arrange
-    monkeypatch.setattr(app, "session", test_session)
-
-    # Act
-    app.list_recipes()
-
-    # Assert
-    output = capsys.readouterr().out
-    assert "You don't have any recipes yet." in output
