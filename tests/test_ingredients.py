@@ -370,3 +370,16 @@ def test_cooked_recipe_changes_saved(spaghetti_session):
     stmt = select(Ingredient).where(Ingredient.in_stock == True)
     in_stock = spaghetti_session.scalars(stmt).all()
     assert len(in_stock) == 0
+
+
+# The user is told if there are no recipes to cook
+def test_user_told_if_no_recipes_to_cook(monkeypatch, capsys, test_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", test_session)
+
+    # Act
+    app.update_ingredients()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "You don't have any recipes yet." in output
