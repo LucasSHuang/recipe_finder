@@ -24,6 +24,9 @@ class RecipeNotFoundError(Exception):
 class IngredientOutOfStockError(Exception):
     pass
 
+class NoRecipeError(Exception):
+    pass
+
 
 def print_menu():
     # Show the user every action they can take
@@ -229,6 +232,16 @@ def list_ingredients_by_type(session):
 
 
 def update_ingredients():
+    # Stop if there are no recipes to cook
+    try:
+        list_recipes_from_db(session)
+    except NoRecipeError as error:
+        print(error)
+        return
+
+    # Show their recipes so they know the exact names
+    list_recipes()
+
     # Ask which recipe they made
     recipe_name = input("Which recipe did you make? ")
 
@@ -350,6 +363,16 @@ def add_recipe_to_db(session, name, ingredient_names):
 
 
 def remove_recipe():
+    # Stop if there's nothing to remove
+    try:
+        list_recipes_from_db(session)
+    except NoRecipeError as error:
+        print(error)
+        return
+
+    # Show what they have so they know what to remove
+    list_recipes()
+
     # Ask for the recipe name
     name = get_recipe_name()
 
@@ -388,12 +411,38 @@ def remove_recipe_from_db(session, name):
 
 
 def list_recipes():
-    pass
+    # Get every saved recipe and tell the user if nothing is saved yet
+    try:
+        recipes = list_recipes_from_db(session)
+    except NoRecipeError as error:
+        print(error)
+        return
+
+    # Print each recipe with its ingredients
+    print("\nYour recipes:")
+    for recipe in recipes:
+        print(f"- {recipe}")
+
+
+def list_recipes_from_db(session):
+    # Get every recipe by most recent
+    stmt = select(Recipe).order_by(Recipe.id.desc())
+    recipes = session.scalars(stmt).all()
+
+    # Error if there are no recipes saved
+    if len(recipes) == 0:
+        raise NoRecipeError("You don't have any recipes yet.")
+    return recipes
+
 
 
 def find_recipes():
-    # Get the recipes they have everything for
-    recipes = find_recipes_from_db(session)
+    # Get the recipes they have everything for (stop if there are no recipes at all)
+    try:
+        recipes = find_recipes_from_db(session)
+    except NoRecipeError as error:
+        print(error)
+        return
 
     # Tell the user if they can't make anything
     if len(recipes) == 0:
@@ -407,9 +456,8 @@ def find_recipes():
 
 
 def find_recipes_from_db(session):
-    # Get every recipe in alphabetical order
-    stmt = select(Recipe).order_by(Recipe.name)
-    recipes = session.scalars(stmt).all()
+    # Get every recipe, newest first
+    recipes = list_recipes_from_db(session)
 
     # Keep only the recipes where every ingredient is in stock
     possible = []
