@@ -31,6 +31,9 @@ class Ingredient(Base):
     name: Mapped[str] = mapped_column(unique=True)
     type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("types.id"))
 
+    # Makes it so recipies keep their ingredients when an ingredient runs out
+    in_stock: Mapped[bool] = mapped_column(default=True)
+
     # Many to one cardinality
     type: Mapped[Optional["Type"]] = relationship(back_populates="ingredients")
 

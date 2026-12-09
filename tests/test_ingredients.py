@@ -172,7 +172,7 @@ def test_user_told_if_no_ingredients(monkeypatch, capsys, test_session):
 
 # Tests for remove ingredients
 
-# The ingredient is deleted from the database
+# The ingredient is marked out of stock
 def test_ingredient_removed_from_database(test_session):
     # Arrange
     app.add_ingredient_to_db(test_session, "milk", "dairy and eggs")
@@ -181,10 +181,10 @@ def test_ingredient_removed_from_database(test_session):
     app.remove_ingredient_from_db(test_session, "milk")
 
     # Assert
-    # Milk should no longer be found in the database
+    # Milk is still saved but out of stock
     stmt = select(Ingredient).where(Ingredient.name == "milk")
     milk = test_session.scalars(stmt).first()
-    assert milk is None
+    assert milk.in_stock is False
 
 
 # Removing is case-insensitive
@@ -196,9 +196,10 @@ def test_remove_is_case_insensitive(test_session):
     app.remove_ingredient_from_db(test_session, "MILK")
 
     # Assert
-    # No ingredients should be left
-    all_ingredients = test_session.scalars(select(Ingredient)).all()
-    assert len(all_ingredients) == 0
+    # Milk should be out of stock
+    stmt = select(Ingredient).where(Ingredient.name == "milk")
+    milk = test_session.scalars(stmt).first()
+    assert milk.in_stock is False
 
 
 # Removing an ingredient that isn't saved raises an error
@@ -248,3 +249,5 @@ def test_user_told_if_nothing_to_remove(monkeypatch, capsys, test_session):
     # Assert
     output = capsys.readouterr().out
     assert "You don't have any ingredients yet." in output
+
+# Potentially need to add tests here for the new in_stock variable
