@@ -43,6 +43,7 @@ def print_menu():
     print("7. Find recipes I can make")
     print("8. Update Ingredients (cooked a recipe)")
     print("9. Change recipe")
+    print("10. Find missing ingredients")
     print("0. Quit")
 
 
@@ -75,11 +76,13 @@ def run_menu():
             update_ingredients()
         elif choice == "9":
             change_recipe()
+        elif choice == "10":
+            find_missing_ingredients()
         elif choice == "0":
             print("Goodbye!")
             break
         else:
-            print("Invalid choice. Please enter a number from 0 to 9.")
+            print("Invalid choice. Please enter a number from 0 to 10.")
 
 
 def add_ingredient():
@@ -274,6 +277,45 @@ def update_ingredients_in_db(session, recipe_name):
         ingredient.in_stock = False
     session.commit()
     return recipe
+
+def find_missing_ingredients():
+    # Stop if there are no recipes to check
+    try:
+        list_recipes()
+    except NoRecipeError as error:
+        print(error)
+        return
+    # Ask which recipe they want to make
+    recipe_name = input("Which recipe do you want to make? ")
+
+    # Find what's missing and tell the user if the recipe doesn't exist
+    try:
+        missing = find_missing_ingredients_from_db(session, recipe_name)
+    except RecipeNotFoundError as error:
+        print(error)
+        return
+    # Tell them they have everything if nothing is missing
+    name = recipe_name.strip().lower()
+    if len(missing) == 0:
+        print(f"You already have all the ingredients for {name}!")
+        return
+
+    # Print each ingredient they need to buy
+    print(f"\nYou need to buy these for {name}:")
+    for ingredient in missing:
+        print(f"- {ingredient}")
+
+
+def find_missing_ingredients_from_db(session, recipe_name):
+    # Find the recipe
+    recipe = find_recipe(session, recipe_name)
+
+    # Collect every ingredient that's out of stock
+    missing = []
+    for ingredient in recipe.ingredients:
+        if not ingredient.in_stock:
+            missing.append(ingredient)
+    return missing
 
 
 def get_recipe_name():
