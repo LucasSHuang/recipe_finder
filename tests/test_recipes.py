@@ -372,7 +372,7 @@ def test_recipe_found_when_all_in_stock(omelette_session):
     # From the fixture: eggs and an omelette recipe are already saved
 
     # Act
-    result = app.find_recipes_from_db(omelette_session)
+    result = app.find_possible_recipes_from_db(omelette_session)
 
     # Assert
     assert len(result) == 1
@@ -385,7 +385,7 @@ def test_recipe_not_found_when_missing_ingredient(breakfast_session):
     app.remove_ingredient_from_db(breakfast_session, "milk")
 
     # Act
-    result = app.find_recipes_from_db(breakfast_session)
+    result = app.find_possible_recipes_from_db(breakfast_session)
 
     # Assert
     # Only the omelette can still be made
@@ -403,7 +403,7 @@ def test_recipe_found_after_restock(omelette_session):
     app.add_ingredient_to_db(omelette_session, "eggs", "dairy and eggs")
 
     # Assert
-    result = app.find_recipes_from_db(omelette_session)
+    result = app.find_possible_recipes_from_db(omelette_session)
     assert len(result) == 1
 
 
@@ -413,7 +413,7 @@ def test_user_sees_recipes_they_can_make(monkeypatch, capsys, omelette_session):
     monkeypatch.setattr(app, "session", omelette_session)
 
     # Act
-    app.find_recipes()
+    app.find_possible_recipes()
 
     # Assert
     output = capsys.readouterr().out
@@ -428,7 +428,7 @@ def test_user_told_if_no_recipes_can_be_made(monkeypatch, capsys, omelette_sessi
     app.remove_ingredient_from_db(omelette_session, "eggs")
 
     # Act
-    app.find_recipes()
+    app.find_possible_recipes()
 
     # Assert
     output = capsys.readouterr().out
@@ -455,7 +455,7 @@ def test_user_told_if_no_recipes_to_find(monkeypatch, capsys, test_session):
     monkeypatch.setattr(app, "session", test_session)
 
     # Act
-    app.find_recipes()
+    app.find_possible_recipes()
 
     # Assert
     output = capsys.readouterr().out
@@ -488,3 +488,129 @@ def test_user_sees_recipes(monkeypatch, capsys, omelette_session):
     assert "- omelette: eggs" in output
 
 
+
+
+# Tests for change recipe
+
+# An ingredient can be added to a recipe
+def test_ingredient_added_to_recipe(breakfast_session):
+    # Arrange
+    # From the fixture: eggs, milk, an omelette and pancakes are already saved
+    recipe = app.find_recipe(breakfast_session, "omelette")
+
+    # Act
+    app.change_recipe_in_db(breakfast_session, recipe, "add", "milk")
+
+    # Assert
+    names = []
+    for ingredient in recipe.ingredients:
+        names.append(ingredient.name)
+    assert sorted(names) == ["eggs", "milk"]
+
+
+# An ingredient can be removed from a recipe but stays in the database
+def test_ingredient_removed_from_recipe(breakfast_session):
+    # Arrange
+    # From the fixture: eggs, milk, an omelette and pancakes are already saved
+    recipe = app.find_recipe(breakfast_session, "pancakes")
+
+    # Act
+    app.change_recipe_in_db(breakfast_session, recipe, "remove", "milk")
+
+    # Assert
+    names = []
+    for ingredient in recipe.ingredients:
+        names.append(ingredient.name)
+    assert names == ["eggs"]
+    # Milk is still saved as an ingredient
+    assert app.find_ingredient(breakfast_session, "milk") is not None
+
+
+# Changing a recipe is case-insensitive
+def test_change_recipe_case_insensitive(breakfast_session):
+    # Arrange
+    recipe = app.find_recipe(breakfast_session, "omelette")
+
+    # Act
+    app.change_recipe_in_db(breakfast_session, recipe, "add", " MILK ")
+
+    # Assert
+    assert len(recipe.ingredients) == 2
+
+
+# An added ingredient has to exist
+def test_change_recipe_added_ingredient_must_exist(omelette_session):
+    # Arrange
+    recipe = app.find_recipe(omelette_session, "omelette")
+
+    # Act + Assert
+    with pytest.raises(app.IngredientNotFoundError):
+        app.change_recipe_in_db(omelette_session, recipe, "add", "flour")
+
+
+# An ingredient can't be added to a recipe twice
+def test_change_recipe_no_duplicate_ingredient(omelette_session):
+    # Arrange
+    recipe = app.find_recipe(omelette_session, "omelette")
+
+    # Act + Assert
+    with pytest.raises(app.DuplicateIngredientError):
+        app.change_recipe_in_db(omelette_session, recipe, "add", "eggs")
+
+
+# A removed ingredient has to be in the recipe
+def test_change_recipe_removed_ingredient_must_be_in_recipe(breakfast_session):
+    # Arrange
+    recipe = app.find_recipe(breakfast_session, "omelette")
+
+    # Act + Assert
+    with pytest.raises(app.IngredientNotFoundError):
+        app.change_recipe_in_db(breakfast_session, recipe, "remove", "milk")
+
+
+# The last ingredient in a recipe can't be removed
+def test_change_recipe_cant_remove_last_ingredient(omelette_session):
+    # Arrange
+    recipe = app.find_recipe(omelette_session, "omelette")
+
+    # Act + Assert
+    with pytest.raises(app.EmptyRecipeError):
+        app.change_recipe_in_db(omelette_session, recipe, "remove", "eggs")
+
+    # The omelette still has its eggs
+    recipe = app.find_recipe(omelette_session, "omelette")
+    assert len(recipe.ingredients) == 1
+
+
+# The user is walked through changing a recipe
+def test_user_changes_recipe(monkeypatch, capsys, breakfast_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", breakfast_session)
+
+    # Types a wrong choice first, then add
+    answers = ["omelette", "change", "add", "milk"]
+
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.change_recipe()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "Please type add or remove." in output
+    assert "Changed omelette: eggs, milk" in output
+
+# The user is told if there are no recipes to change
+def test_user_told_if_no_recipes_to_change(monkeypatch, capsys, test_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", test_session)
+
+    # Act
+    app.change_recipe()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "You don't have any recipes yet." in output
