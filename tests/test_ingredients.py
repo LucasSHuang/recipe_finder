@@ -383,3 +383,120 @@ def test_user_told_if_no_recipes_to_cook(monkeypatch, capsys, test_session):
     # Assert
     output = capsys.readouterr().out
     assert "You don't have any recipes yet." in output
+
+
+# Tests for find missing ingredients
+
+# The app tells the user what ingredients they need
+def test_missing_ingredients_found(spaghetti_session):
+    # Arrange
+    app.remove_ingredient_from_db(spaghetti_session, "cheese")
+
+    # Act
+    missing = app.find_missing_ingredients_from_db(spaghetti_session, "spaghetti")
+
+    # Assert
+    # Only cheese should be missing
+    names = []
+    for ingredient in missing:
+        names.append(ingredient.name)
+    assert names == ["cheese"]
+
+
+# Nothing is missing when every ingredient is in stock
+def test_no_missing_ingredients(spaghetti_session):
+    # Act
+    missing = app.find_missing_ingredients_from_db(spaghetti_session, "spaghetti")
+
+    # Assert
+    assert len(missing) == 0
+
+
+# The user's input should be case-insensitive
+def test_missing_ingredients_case_insensitive(spaghetti_session):
+    # Arrange
+    app.remove_ingredient_from_db(spaghetti_session, "cheese")
+
+    # Act
+    missing = app.find_missing_ingredients_from_db(spaghetti_session, "SPAGHETTI")
+
+    # Assert
+    assert len(missing) == 1
+
+
+# Checking a recipe that doesn't exist gives an error
+def test_missing_ingredients_recipe_must_exist(spaghetti_session):
+    # Act and Assert
+    with pytest.raises(app.RecipeNotFoundError):
+        app.find_missing_ingredients_from_db(spaghetti_session, "pizza")
+
+
+# The user sees which ingredients they need to buy
+def test_user_sees_missing_ingredients(monkeypatch, capsys, spaghetti_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", spaghetti_session)
+    app.remove_ingredient_from_db(spaghetti_session, "cheese")
+
+    # The pretend user wants to make spaghetti
+    answers = ["spaghetti"]
+
+    # Hands back the next answer each time it's called
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    # Use fake_input instead of the real input() during this test
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.find_missing_ingredients()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "You need to buy these for spaghetti:" in output
+    assert "- cheese" in output
+
+
+# The user is told when they already have everything
+def test_user_told_no_missing_ingredients(monkeypatch, capsys, spaghetti_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", spaghetti_session)
+
+    # The pretend user wants to make spaghetti
+    answers = ["spaghetti"]
+
+    # Hands back the next answer each time it's called
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    # Use fake_input instead of the real input() during this test
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.find_missing_ingredients()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "You already have all the ingredients for spaghetti!" in output
+
+
+# The user is told if the recipe doesn't exist
+def test_user_told_missing_recipe_doesnt_exist(monkeypatch, capsys, spaghetti_session):
+    # Arrange
+    monkeypatch.setattr(app, "session", spaghetti_session)
+
+    # The pretend user wants to make pizza, which isn't saved
+    answers = ["pizza"]
+
+    # Hands back the next answer each time it's called
+    def fake_input(prompt):
+        return answers.pop(0)
+
+    # Use fake_input instead of the real input() during this test
+    monkeypatch.setattr("builtins.input", fake_input)
+
+    # Act
+    app.find_missing_ingredients()
+
+    # Assert
+    output = capsys.readouterr().out
+    assert "pizza doesn't exist in your recipes." in output
