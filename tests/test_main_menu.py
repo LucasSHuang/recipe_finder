@@ -28,6 +28,8 @@ def test_menu_shows_options(monkeypatch, capsys):
     assert "5. Remove recipe" in output
     assert "6. List recipes" in output
     assert "7. Find recipes I can make" in output
+    assert "8. Update Ingredients (cooked a recipe)" in output
+    assert "9. Change recipe" in output
     assert "0. Quit" in output
 
 

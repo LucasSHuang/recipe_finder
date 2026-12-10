@@ -27,6 +27,9 @@ class IngredientOutOfStockError(Exception):
 class NoRecipeError(Exception):
     pass
 
+class EmptyRecipeError(Exception):
+    pass
+
 
 def print_menu():
     # Show the user every action they can take
@@ -39,6 +42,7 @@ def print_menu():
     print("6. List recipes")
     print("7. Find recipes I can make")
     print("8. Update Ingredients (cooked a recipe)")
+    print("9. Change recipe")
     print("0. Quit")
 
 
@@ -66,14 +70,16 @@ def run_menu():
             except NoRecipeError as error:
                 print(error)
         elif choice == "7":
-            find_recipes()
+            find_possible_recipes()
         elif choice == "8":
             update_ingredients()
+        elif choice == "9":
+            change_recipe()
         elif choice == "0":
             print("Goodbye!")
             break
         else:
-            print("Invalid choice. Please enter a number from 0 to 8.")
+            print("Invalid choice. Please enter a number from 0 to 9.")
 
 
 def add_ingredient():
@@ -430,10 +436,10 @@ def list_recipes_from_db(session):
 
 
 
-def find_recipes():
+def find_possible_recipes():
     # Get the recipes they have everything for (stop if there are no recipes at all)
     try:
-        recipes = find_recipes_from_db(session)
+        recipes = find_possible_recipes_from_db(session)
     except NoRecipeError as error:
         print(error)
         return
@@ -449,7 +455,7 @@ def find_recipes():
         print(f"- {recipe}")
 
 
-def find_recipes_from_db(session):
+def find_possible_recipes_from_db(session):
     # Get every recipe, newest first
     recipes = list_recipes_from_db(session)
 
@@ -465,6 +471,76 @@ def find_recipes_from_db(session):
             possible.append(recipe)
 
     return possible
+
+def change_recipe():
+    # Show their recipes and stop if there aren't any
+    try:
+        list_recipes()
+    except NoRecipeError as error:
+        print(error)
+        return
+
+    # Ask which recipe to change
+    name = get_recipe_name()
+
+    # Stop if the name was empty
+    if name is None:
+        return
+
+    # Find the recipe and stop if it doesn't exist
+    try:
+        recipe = find_recipe(session, name)
+    except RecipeNotFoundError as error:
+        print(error)
+        return
+
+    # Keep asking until they type add or remove
+    while True:
+        choice = input("Do you want to add or remove an ingredient? ").strip().lower()
+        if choice == "add" or choice == "remove":
+            break
+        print("Please type add or remove.")
+
+    # Ask which ingredient
+    ingredient_name = input("Ingredient: ")
+
+    # Try to change it and tell the user what happened
+    try:
+        recipe = change_recipe_in_db(session, recipe, choice, ingredient_name)
+        print(f"Changed {recipe.name}")
+    except (IngredientNotFoundError, DuplicateIngredientError, EmptyRecipeError) as error:
+        print(error)
+
+
+def change_recipe_in_db(session, recipe, choice, ingredient_name):
+    # Clean up the name so it matches how it was saved
+    ingredient_name = ingredient_name.strip().lower()
+
+    # Get the names of the ingredients already in the recipe
+    current_ingredients = []
+    for ingredient in recipe.ingredients:
+        current_ingredients.append(ingredient.name)
+
+    if choice == "add":
+        # Make sure it exists and isn't already in the recipe
+        ingredient = check_recipe_ingredient(session, ingredient_name, current_ingredients)
+        recipe.ingredients.append(ingredient)
+    else:
+        # Make sure it's actually in the recipe
+        if ingredient_name not in current_ingredients:
+            raise IngredientNotFoundError(f"{ingredient_name} isn't in {recipe.name}.")
+
+        # A recipe needs at least one ingredient
+        if len(current_ingredients) == 1:
+            raise EmptyRecipeError(f"You can't remove the last ingredient from {recipe.name}.")
+
+        # Take it out of the recipe but keep the ingredient in the database
+        ingredient = find_ingredient(session, ingredient_name)
+        recipe.ingredients.remove(ingredient)
+
+    session.commit()
+    return recipe
+
 
 # Initialize the database if there is none
 def main():
