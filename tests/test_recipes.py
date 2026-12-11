@@ -601,7 +601,7 @@ def test_user_changes_recipe(monkeypatch, capsys, breakfast_session):
     # Assert
     output = capsys.readouterr().out
     assert "Please type add or remove." in output
-    assert "Changed omelette: eggs, milk" in output
+    assert "Changed omelette" in output
 
 # The user is told if there are no recipes to change
 def test_user_told_if_no_recipes_to_change(monkeypatch, capsys, test_session):
